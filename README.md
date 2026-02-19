@@ -23,6 +23,8 @@
 | `/jump-recall last` | 回溯到最近一次跳跃位置 |
 | `/jump-recall default` | 回溯到默认位置 |
 | `/jump-recall default <index>` | 设置默认回溯位置（范围 1~maxHistorySize） |
+| `/jump-recall tip` | 查看文本提示信息开关状态 |
+| `/jump-recall tip <true/false>` | 开启/关闭文本提示信息 |
 | `/jump-recall <index>` | 回溯到指定索引的跳跃位置 |
 | `/jump-recall clear` | 清空当前玩家跳跃历史 |
 
@@ -33,6 +35,7 @@
 {
   "maxHistorySize": 10,
   "defaultRecallOffset": 2,
+  "tipMessagesEnabled": true,
   "persistentStorageEnabled": true,
   "requireOperatorPermissions": false
 }
@@ -40,6 +43,7 @@
 
 - `maxHistorySize`: 每位玩家最多保留的历史记录数量
 - `defaultRecallOffset`: 默认回溯到倒数第 N 次记录（1=最近一次）
+- `tipMessagesEnabled`: 是否显示聊天栏文本提示信息
 - `persistentStorageEnabled`: 是否在重启后保留历史数据
 - `requireOperatorPermissions`: 是否仅允许管理员使用命令
 

@@ -3,6 +3,7 @@ package com.example.jumprecall.command;
 import com.example.jumprecall.JumpRecallMod;
 import com.example.jumprecall.data.JumpPosition;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.server.command.CommandManager;
@@ -37,6 +38,10 @@ public class JumpRecallCommand {
                     .executes(JumpRecallCommand::recallDefault)
                     .then(CommandManager.argument("index", IntegerArgumentType.integer(1))
                         .executes(JumpRecallCommand::setDefaultRecall)))
+                .then(CommandManager.literal("tip")
+                    .executes(JumpRecallCommand::showTipStatus)
+                    .then(CommandManager.argument("enabled", BoolArgumentType.bool())
+                        .executes(JumpRecallCommand::setTipMessages)))
                 .then(CommandManager.argument("index", IntegerArgumentType.integer(0))
                     .executes(JumpRecallCommand::recallIndex))
                 .then(CommandManager.literal("clear")
@@ -54,30 +59,28 @@ public class JumpRecallCommand {
         List<JumpPosition> history = JumpRecallMod.getHistoryManager().getPlayerHistory(player.getUuid());
         
         if (history.isEmpty()) {
-            player.sendMessage(Text.translatable("message.jump-recall-mod.list.empty").formatted(Formatting.YELLOW), false);
+            sendTip(player, Formatting.YELLOW, "message.jump-recall-mod.list.empty");
             return 1;
         }
 
-        player.sendMessage(Text.translatable("message.jump-recall-mod.list.header", history.size()).formatted(Formatting.GOLD), false);
+        sendTip(player, Formatting.GOLD, "message.jump-recall-mod.list.header", history.size());
         
         for (int i = 0; i < history.size(); i++) {
             JumpPosition pos = history.get(i);
             String time = DATE_FORMAT.format(new Date(pos.getTimestamp()));
             Text dimensionName = getDimensionName(pos.getDimension());
-            player.sendMessage(
-                Text.translatable(
-                    "message.jump-recall-mod.list.entry",
-                    i,
-                    pos.getFormattedCoordinates(),
-                    dimensionName,
-                    time
-                )
-                    .formatted(Formatting.WHITE), 
-                false
+            sendTip(
+                player,
+                Formatting.WHITE,
+                "message.jump-recall-mod.list.entry",
+                i,
+                pos.getFormattedCoordinates(),
+                dimensionName,
+                time
             );
         }
         
-        player.sendMessage(Text.translatable("message.jump-recall-mod.list.hint").formatted(Formatting.GRAY), false);
+        sendTip(player, Formatting.GRAY, "message.jump-recall-mod.list.hint");
         
         return 1;
     }
@@ -91,7 +94,7 @@ public class JumpRecallCommand {
 
         JumpPosition pos = JumpRecallMod.getHistoryManager().getRecentJump(player.getUuid(), 0);
         if (pos == null) {
-            player.sendMessage(Text.translatable("message.jump-recall-mod.recall.empty").formatted(Formatting.RED), false);
+            sendTip(player, Formatting.RED, "message.jump-recall-mod.recall.empty");
             return 0;
         }
 
@@ -110,7 +113,7 @@ public class JumpRecallCommand {
         JumpPosition pos = JumpRecallMod.getHistoryManager().getRecentJump(player.getUuid(), index);
         
         if (pos == null) {
-            player.sendMessage(Text.translatable("message.jump-recall-mod.recall.invalid_index").formatted(Formatting.RED), false);
+            sendTip(player, Formatting.RED, "message.jump-recall-mod.recall.invalid_index");
             return 0;
         }
 
@@ -131,9 +134,9 @@ public class JumpRecallCommand {
         if (pos == null) {
             List<JumpPosition> history = JumpRecallMod.getHistoryManager().getPlayerHistory(player.getUuid());
             if (history.isEmpty()) {
-                player.sendMessage(Text.translatable("message.jump-recall-mod.recall.empty").formatted(Formatting.RED), false);
+                sendTip(player, Formatting.RED, "message.jump-recall-mod.recall.empty");
             } else {
-                player.sendMessage(Text.translatable("message.jump-recall-mod.recall.invalid_index").formatted(Formatting.RED), false);
+                sendTip(player, Formatting.RED, "message.jump-recall-mod.recall.invalid_index");
             }
             return 0;
         }
@@ -152,14 +155,45 @@ public class JumpRecallCommand {
         int index = IntegerArgumentType.getInteger(context, "index");
         int max = JumpRecallMod.getConfig().getMaxHistorySize();
         if (index < 1 || index > max) {
-            player.sendMessage(Text.translatable("message.jump-recall-mod.default.invalid_range", max)
-                .formatted(Formatting.RED), false);
+            sendTip(player, Formatting.RED, "message.jump-recall-mod.default.invalid_range", max);
             return 0;
         }
 
         JumpRecallMod.getConfig().setDefaultRecallOffset(index);
-        player.sendMessage(Text.translatable("message.jump-recall-mod.default.set", index)
-            .formatted(Formatting.GREEN), false);
+        sendTip(player, Formatting.GREEN, "message.jump-recall-mod.default.set", index);
+        return 1;
+    }
+
+    private static int showTipStatus(CommandContext<ServerCommandSource> context) {
+        ServerPlayerEntity player = context.getSource().getPlayer();
+        if (player == null) {
+            context.getSource().sendError(Text.translatable("message.jump-recall-mod.error.players_only"));
+            return 0;
+        }
+
+        boolean enabled = JumpRecallMod.getConfig().isTipMessagesEnabled();
+        if (enabled) {
+            player.sendMessage(Text.translatable("message.jump-recall-mod.tip.status.on").formatted(Formatting.GREEN), false);
+        } else {
+            player.sendMessage(Text.translatable("message.jump-recall-mod.tip.status.off").formatted(Formatting.YELLOW), false);
+        }
+        return 1;
+    }
+
+    private static int setTipMessages(CommandContext<ServerCommandSource> context) {
+        ServerPlayerEntity player = context.getSource().getPlayer();
+        if (player == null) {
+            context.getSource().sendError(Text.translatable("message.jump-recall-mod.error.players_only"));
+            return 0;
+        }
+
+        boolean enabled = BoolArgumentType.getBool(context, "enabled");
+        JumpRecallMod.getConfig().setTipMessagesEnabled(enabled);
+        if (enabled) {
+            player.sendMessage(Text.translatable("message.jump-recall-mod.tip.set.on").formatted(Formatting.GREEN), false);
+        } else {
+            player.sendMessage(Text.translatable("message.jump-recall-mod.tip.set.off").formatted(Formatting.YELLOW), false);
+        }
         return 1;
     }
 
@@ -171,7 +205,7 @@ public class JumpRecallCommand {
         }
 
         JumpRecallMod.getHistoryManager().clearPlayerHistory(player.getUuid());
-        player.sendMessage(Text.translatable("message.jump-recall-mod.clear.success").formatted(Formatting.GREEN), false);
+        sendTip(player, Formatting.GREEN, "message.jump-recall-mod.clear.success");
         return 1;
     }
 
@@ -179,7 +213,7 @@ public class JumpRecallCommand {
         net.minecraft.server.world.ServerWorld targetWorld = player.getServer().getWorld(pos.getDimension());
         
         if (targetWorld == null) {
-            player.sendMessage(Text.translatable("message.jump-recall-mod.recall.dimension_unavailable").formatted(Formatting.RED), false);
+            sendTip(player, Formatting.RED, "message.jump-recall-mod.recall.dimension_unavailable");
             return;
         }
 
@@ -193,11 +227,14 @@ public class JumpRecallCommand {
             player.getPitch()
         );
         
-        player.sendMessage(
-            Text.translatable("message.jump-recall-mod.recall.success", pos.getFormattedCoordinates())
-                .formatted(Formatting.GREEN), 
-            false
-        );
+        sendTip(player, Formatting.GREEN, "message.jump-recall-mod.recall.success", pos.getFormattedCoordinates());
+    }
+
+    private static void sendTip(ServerPlayerEntity player, Formatting formatting, String key, Object... args) {
+        if (!JumpRecallMod.getConfig().isTipMessagesEnabled()) {
+            return;
+        }
+        player.sendMessage(Text.translatable(key, args).formatted(formatting), false);
     }
 
     private static Text getDimensionName(net.minecraft.registry.RegistryKey<World> dimension) {

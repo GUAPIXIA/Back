@@ -16,6 +16,7 @@ public class ModConfig {
     private boolean persistentStorageEnabled = true;
     private boolean requireOperatorPermissions = false;
     private int defaultRecallOffset = 2;
+    private boolean tipMessagesEnabled = true;
 
     public static ModConfig load() {
         if (Files.exists(CONFIG_PATH)) {
@@ -82,6 +83,15 @@ public class ModConfig {
         } else {
             this.defaultRecallOffset = defaultRecallOffset;
         }
+        save();
+    }
+
+    public boolean isTipMessagesEnabled() {
+        return tipMessagesEnabled;
+    }
+
+    public void setTipMessagesEnabled(boolean tipMessagesEnabled) {
+        this.tipMessagesEnabled = tipMessagesEnabled;
         save();
     }
 }
