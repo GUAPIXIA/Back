@@ -1,4 +1,6 @@
 ﻿# Jump Recall Mod
+ 
+适用版本1.21.1 Fabric端
 
 一个 Minecraft Fabric 模组，用于记录玩家起跳位置，并快速回溯到最近或历史跳跃点。
 
