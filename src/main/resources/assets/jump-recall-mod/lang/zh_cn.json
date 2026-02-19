@@ -1,0 +1,16 @@
+{
+  "category.jump-recall-mod": "跳跃回溯模组",
+  "key.jump-recall-mod.recall_last": "回溯最近一次跳跃",
+  "message.jump-recall-mod.error.players_only": "该命令只能由玩家使用！",
+  "message.jump-recall-mod.list.empty": "还没有记录到任何跳跃位置！",
+  "message.jump-recall-mod.list.header": "=== 跳跃位置列表（%s）===",
+  "message.jump-recall-mod.list.entry": "[%s] %s %s - %s",
+  "message.jump-recall-mod.list.hint": "使用 /jump-recall <index> 传送，或使用 /jump-recall last /jump-recall default",
+  "message.jump-recall-mod.default.set": "默认回溯位置已设置为第 %s 条。",
+  "message.jump-recall-mod.default.invalid_range": "范围无效！请输入 1 到 %s 之间的数值。",
+  "message.jump-recall-mod.recall.empty": "没有可回溯的跳跃位置！",
+  "message.jump-recall-mod.recall.invalid_index": "索引无效！请先使用 /jump-recall 查看可用位置。",
+  "message.jump-recall-mod.clear.success": "跳跃历史已清空！",
+  "message.jump-recall-mod.recall.dimension_unavailable": "目标维度不可用！",
+  "message.jump-recall-mod.recall.success": "已传送到 %s！"
+}

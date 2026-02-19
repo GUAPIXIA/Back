@@ -1,0 +1,16 @@
+{
+  "category.jump-recall-mod": "Jump Recall Mod",
+  "key.jump-recall-mod.recall_last": "Recall Last Jump",
+  "message.jump-recall-mod.error.players_only": "This command can only be used by players!",
+  "message.jump-recall-mod.list.empty": "No jump positions recorded yet!",
+  "message.jump-recall-mod.list.header": "=== Jump Positions (%s) ===",
+  "message.jump-recall-mod.list.entry": "[%s] %s %s - %s",
+  "message.jump-recall-mod.list.hint": "Use /jump-recall <index> to teleport, /jump-recall last, or /jump-recall default",
+  "message.jump-recall-mod.default.set": "Default recall position set to %s.",
+  "message.jump-recall-mod.default.invalid_range": "Invalid range! Use a value between 1 and %s.",
+  "message.jump-recall-mod.recall.empty": "No jump positions to recall!",
+  "message.jump-recall-mod.recall.invalid_index": "Invalid index! Use /jump-recall to see available positions.",
+  "message.jump-recall-mod.clear.success": "Jump history cleared!",
+  "message.jump-recall-mod.recall.dimension_unavailable": "Target dimension is not available!",
+  "message.jump-recall-mod.recall.success": "Teleported to %s!"
+}

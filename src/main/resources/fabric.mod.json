@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "jump-recall-mod",
+  "version": "${version}",
+  "name": "Jump Recall Mod",
+  "description": "A Minecraft mod that lets you recall to previous jump positions",
+  "authors": [],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/jump-recall-mod/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.example.jumprecall.JumpRecallMod"
+    ],
+    "client": [
+      "com.example.jumprecall.JumpRecallModClient"
+    ]
+  },
+  "mixins": [
+    "jump-recall-mod.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.3",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
