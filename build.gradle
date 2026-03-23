@@ -7,7 +7,7 @@ version = project.mod_version
 group = project.maven_group
 
 repositories {
-    // 阿里云镜像
+    // 阿里云镜像    
     maven { url = 'https://maven.aliyun.com/repository/public' }
     // Fabric 和 Minecraft 依赖仓库
     maven { url = 'https://maven.fabricmc.net/' }

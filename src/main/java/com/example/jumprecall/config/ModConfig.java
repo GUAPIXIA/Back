@@ -17,6 +17,7 @@ public class ModConfig {
     private boolean requireOperatorPermissions = false;
     private int defaultRecallOffset = 2;
     private boolean tipMessagesEnabled = true;
+    private boolean safeTeleportEnabled = true;
 
     public static ModConfig load() {
         if (Files.exists(CONFIG_PATH)) {
@@ -92,6 +93,15 @@ public class ModConfig {
 
     public void setTipMessagesEnabled(boolean tipMessagesEnabled) {
         this.tipMessagesEnabled = tipMessagesEnabled;
+        save();
+    }
+
+    public boolean isSafeTeleportEnabled() {
+        return safeTeleportEnabled;
+    }
+
+    public void setSafeTeleportEnabled(boolean safeTeleportEnabled) {
+        this.safeTeleportEnabled = safeTeleportEnabled;
         save();
     }
 }

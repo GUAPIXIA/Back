@@ -217,11 +217,21 @@ public class JumpRecallCommand {
             return;
         }
 
+        double teleportY = pos.getY();
+        if (JumpRecallMod.getConfig().isSafeTeleportEnabled()) {
+            teleportY = JumpRecallMod.getHistoryManager().findSafeTeleportY(
+                targetWorld, 
+                pos.getX(), 
+                pos.getY(), 
+                pos.getZ()
+            );
+        }
+
         JumpRecallMod.getHistoryManager().suppressNextJump(player.getUuid());
         player.teleport(
             targetWorld,
             pos.getX(),
-            pos.getY(),
+            teleportY,
             pos.getZ(),
             player.getYaw(),
             player.getPitch()

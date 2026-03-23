@@ -1,9 +1,9 @@
 pluginManagement {
     repositories {
-        // °¢ÀïÔÆ¾µÏñ
+        // ï¿½ï¿½ï¿½ï¿½ï¿½Æ¾ï¿½ï¿½ï¿½
         maven { url = 'https://maven.aliyun.com/repository/gradle-plugin' }
         maven { url = 'https://maven.aliyun.com/repository/public' }
-        // Fabric ¹Ù·½²Ö¿â
+        // Fabric ï¿½Ù·ï¿½ï¿½Ö¿ï¿½
         maven { url = 'https://maven.fabricmc.net/' }
         maven { url = 'https://maven.neoforged.net/releases' }
         gradlePluginPortal()

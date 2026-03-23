@@ -9,9 +9,14 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.block.BlockState;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.block.ShapeContext;
 import net.minecraft.world.World;
 
 import java.io.IOException;
@@ -30,12 +35,16 @@ public class JumpHistoryManager {
     private final Map<UUID, Deque<JumpPosition>> playerHistories;
     private final Map<UUID, Boolean> wasOnGround;
     private final Map<UUID, Boolean> suppressNextJump;
+    private final Map<UUID, TraversedBlock> lastTraversedBlock;
+    private final Map<UUID, TraversedBlock> activeJumpLastBlock;
 
     public JumpHistoryManager(ModConfig config) {
         this.config = config;
         this.playerHistories = new ConcurrentHashMap<>();
         this.wasOnGround = new ConcurrentHashMap<>();
         this.suppressNextJump = new ConcurrentHashMap<>();
+        this.lastTraversedBlock = new ConcurrentHashMap<>();
+        this.activeJumpLastBlock = new ConcurrentHashMap<>();
         registerEventListeners();
     }
 
@@ -62,6 +71,8 @@ public class JumpHistoryManager {
             }
             playerHistories.remove(uuid);
             wasOnGround.remove(uuid);
+            lastTraversedBlock.remove(uuid);
+            activeJumpLastBlock.remove(uuid);
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -74,14 +85,30 @@ public class JumpHistoryManager {
     private void checkJump(ServerPlayerEntity player) {
         UUID uuid = player.getUuid();
         boolean onGround = player.isOnGround();
+
+        TraversedBlock traversedBlock = findTraversedBlock(player);
+        if (traversedBlock != null) {
+            lastTraversedBlock.put(uuid, traversedBlock);
+            if (Boolean.FALSE.equals(wasOnGround.get(uuid))) {
+                activeJumpLastBlock.put(uuid, traversedBlock);
+            }
+        }
+
         if (Boolean.TRUE.equals(suppressNextJump.remove(uuid))) {
+            activeJumpLastBlock.remove(uuid);
             wasOnGround.put(uuid, onGround);
             return;
         }
+
         Boolean previous = wasOnGround.get(uuid);
 
         if (previous != null && previous && !onGround) {
-            recordJump(player);
+            TraversedBlock jumpStartBlock = lastTraversedBlock.get(uuid);
+            if (jumpStartBlock != null) {
+                activeJumpLastBlock.put(uuid, jumpStartBlock);
+            }
+        } else if (previous != null && !previous && onGround) {
+            recordJump(player, activeJumpLastBlock.remove(uuid));
         }
 
         wasOnGround.put(uuid, onGround);
@@ -91,13 +118,19 @@ public class JumpHistoryManager {
         suppressNextJump.put(uuid, true);
     }
 
-    private void recordJump(ServerPlayerEntity player) {
+    private void recordJump(ServerPlayerEntity player, TraversedBlock traversedBlock) {
+        if (traversedBlock == null) {
+            return;
+        }
+
         UUID uuid = player.getUuid();
+        World world = player.getWorld();
+
         JumpPosition position = new JumpPosition(
-            player.getX(),
-            player.getY(),
-            player.getZ(),
-            player.getWorld().getRegistryKey()
+            traversedBlock.pos().getX() + 0.5D,
+            traversedBlock.surfaceY(),
+            traversedBlock.pos().getZ() + 0.5D,
+            world.getRegistryKey()
         );
 
         Deque<JumpPosition> history = playerHistories.computeIfAbsent(uuid, k -> new LinkedList<>());
@@ -106,6 +139,110 @@ public class JumpHistoryManager {
         while (history.size() > config.getMaxHistorySize()) {
             history.removeLast();
         }
+    }
+
+    private TraversedBlock findTraversedBlock(ServerPlayerEntity player) {
+        Box box = player.getBoundingBox();
+        Box probeBox = box.expand(0.05D, 0.15D, 0.05D).offset(0.0D, -0.25D, 0.0D);
+        int minX = (int) Math.floor(probeBox.minX);
+        int maxX = (int) Math.floor(probeBox.maxX);
+        int minY = Math.max(player.getWorld().getBottomY(), (int) Math.floor(probeBox.minY));
+        int maxY = Math.min(player.getWorld().getTopY() - 1, (int) Math.floor(probeBox.maxY));
+        int minZ = (int) Math.floor(probeBox.minZ);
+        int maxZ = (int) Math.floor(probeBox.maxZ);
+
+        TraversedBlock bestBlock = null;
+        double bestSupportDistance = Double.MAX_VALUE;
+        double bestCenterDistance = Double.MAX_VALUE;
+
+        for (int y = maxY; y >= minY; y--) {
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    TraversedBlock candidate = getTraversedBlock(player, pos, probeBox);
+                    if (candidate == null) {
+                        continue;
+                    }
+
+                    double supportDistance = Math.abs(box.minY - candidate.surfaceY());
+                    double centerDx = player.getX() - (x + 0.5D);
+                    double centerDz = player.getZ() - (z + 0.5D);
+                    double centerDistance = centerDx * centerDx + centerDz * centerDz;
+
+                    if (supportDistance < bestSupportDistance - 1.0E-4D
+                        || (Math.abs(supportDistance - bestSupportDistance) <= 1.0E-4D
+                        && centerDistance < bestCenterDistance)) {
+                        bestBlock = candidate;
+                        bestSupportDistance = supportDistance;
+                        bestCenterDistance = centerDistance;
+                    }
+                }
+            }
+        }
+
+        return bestBlock;
+    }
+
+    private TraversedBlock getTraversedBlock(ServerPlayerEntity player, BlockPos pos, Box probeBox) {
+        BlockState state = player.getWorld().getBlockState(pos);
+        VoxelShape shape = state.getCollisionShape(player.getWorld(), pos, ShapeContext.of(player));
+        if (shape.isEmpty()) {
+            return null;
+        }
+
+        double bestSurfaceY = Double.NEGATIVE_INFINITY;
+        boolean intersects = false;
+
+        for (Box localBox : shape.getBoundingBoxes()) {
+            Box worldBox = localBox.offset(pos);
+            if (!worldBox.intersects(probeBox)) {
+                continue;
+            }
+
+            intersects = true;
+            if (worldBox.maxY > bestSurfaceY) {
+                bestSurfaceY = worldBox.maxY;
+            }
+        }
+
+        if (!intersects) {
+            return null;
+        }
+
+        return new TraversedBlock(pos.toImmutable(), bestSurfaceY);
+    }
+    
+    private double findSafeGroundY(World world, double x, double y, double z) {
+        int blockX = (int) Math.floor(x);
+        int blockZ = (int) Math.floor(z);
+        
+        int startY = (int) Math.floor(y);
+        int minY = world.getBottomY();
+        
+        for (int checkY = startY; checkY >= minY; checkY--) {
+            BlockPos pos = new BlockPos(blockX, checkY, blockZ);
+            BlockState state = world.getBlockState(pos);
+
+            if (!state.getCollisionShape(world, pos).isEmpty()) {
+                return getTopSurfaceY(world, pos, state);
+            }
+        }
+        
+        return y;
+    }
+    
+    public double findSafeTeleportY(World world, double x, double y, double z) {
+        return findSafeGroundY(world, x, y, z);
+    }
+
+    private double getTopSurfaceY(World world, BlockPos pos, BlockState state) {
+        VoxelShape shape = state.getCollisionShape(world, pos);
+        if (shape.isEmpty()) {
+            return pos.getY() + 1.0D;
+        }
+
+        double maxY = shape.getMax(net.minecraft.util.math.Direction.Axis.Y);
+        return pos.getY() + maxY;
     }
 
     public List<JumpPosition> getPlayerHistory(UUID uuid) {
@@ -209,5 +346,8 @@ public class JumpHistoryManager {
                 return null;
             }
         }
+    }
+
+    private record TraversedBlock(BlockPos pos, double surfaceY) {
     }
 }
